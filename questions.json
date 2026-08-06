@@ -291,7 +291,7 @@
       },
       {
         "question": "Как вручную работать с `тегированным кешем` в компоненте?",
-        "answer": "Сначала нужно получить объект кеша через `$cache = \\Bitrix\\Main\\Data\\Cache::createInstance();` (это метод экземпляра, не статический вызов на самом методе кеширования). Далее: `if ($cache->initCache($ttl, $cacheId, $cachePath)) { $result = $cache->getVars(); } elseif ($cache->startDataCache()) { ...выборка данных...; $GLOBALS[\"CACHE_MANAGER\"]->RegisterTag(\"iblock_id_\".$iblockId); if ($result) { $cache->endDataCache(['result' => $result]); } else { $cache->abortDataCache(); } }`. `RegisterTag` регистрирует зависимость кеша от конкретного Инфоблока."
+        "answer": "Создаём объект кеша (createInstance()) → проверяем, есть ли он (initCache()) → если нет, выбираем данные из БД (startDataCache()) → регистрируем тег через RegisterTag(), чтобы кеш сбрасывался при изменении инфоблока → сохраняем (endDataCache())."
       },
       {
         "question": "Как работает `управляемый кэш (Managed Cache)` в Битриксе?",
