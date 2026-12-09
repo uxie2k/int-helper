@@ -4,17 +4,86 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Библиотека вопросов</title>
+    <script>
+      // Применяем сохранённую тему до отрисовки, чтобы избежать мерцания
+      (function () {
+        try {
+          if (localStorage.getItem("kb_theme") === "dark") {
+            document.documentElement.setAttribute("data-theme", "dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <style>
       :root {
         --primary: #2563eb;
         --primary-hover: #1d4ed8;
-        --bg: #f8fafc;
-        --card-bg: #ffffff;
+        --primary-soft: #eff6ff;
+        --primary-border: #93c5fd;
+
+        --bg: #f4f6f9;
+        --surface: #ffffff;
+        --surface-subtle: #f8fafc;
+        --surface-hover: #f1f5f9;
+
         --text-main: #0f172a;
-        --text-muted: #475569;
+        --text-reading: #1e293b;
+        --text-muted: #64748b;
+
         --border: #e2e8f0;
-        --radius-sm: 6px;
-        --radius-md: 10px;
+        --border-subtle: #eef2f6;
+
+        --code-bg: #f1f5f9;
+        --code-border: #e2e8f0;
+        --code-text: #0f172a;
+        --q-code-bg: #eef2ff;
+        --q-code-text: #3730a3;
+
+        --hl-bg: #fef08a;
+        --hl-text: #713f12;
+
+        --answer-accent: #3b82f6;
+        --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-open: 0 6px 20px rgba(15, 23, 42, 0.06);
+
+        --radius-sm: 8px;
+        --radius-md: 12px;
+      }
+
+      [data-theme="dark"] {
+        --primary: #60a5fa;
+        --primary-hover: #93c5fd;
+        --primary-soft: rgba(59, 130, 246, 0.14);
+        --primary-border: rgba(96, 165, 250, 0.45);
+
+        --bg: #0b1120;
+        --surface: #131c31;
+        --surface-subtle: #17223a;
+        --surface-hover: #1c2944;
+
+        --text-main: #f1f5f9;
+        --text-reading: #dbe3ee;
+        --text-muted: #94a3b8;
+
+        --border: #23304c;
+        --border-subtle: #1c2740;
+
+        --code-bg: #1e293b;
+        --code-border: #334155;
+        --code-text: #93c5fd;
+        --q-code-bg: rgba(99, 102, 241, 0.18);
+        --q-code-text: #c7d2fe;
+
+        --hl-bg: rgba(250, 204, 21, 0.25);
+        --hl-text: #fef08a;
+
+        --answer-accent: #60a5fa;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+        --shadow-open: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+
+      * {
+        box-sizing: border-box;
       }
 
       body {
@@ -23,334 +92,860 @@
           Arial, sans-serif;
         background-color: var(--bg);
         color: var(--text-main);
-        max-width: 960px; /* Более компактная ширина для удобства чтения */
-        margin: 0 auto;
-        padding: 24px 16px; /* Уменьшенные внешние отступы */
+        margin: 0;
+        padding: 0;
         line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      /* Общая двухколоночная сетка для десктопа */
+      .app-layout {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 24px 64px;
+        display: grid;
+        grid-template-columns: 264px minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+      }
+
+      /* Боковая панель с заголовком и категориями */
+      .sidebar {
+        position: sticky;
+        top: 20px;
+        max-height: calc(100vh - 40px);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .brand-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 16px;
+        box-shadow: var(--shadow-sm);
       }
 
       h1 {
-        text-align: center;
-        font-size: 1.8rem; /* Чуть уменьшенный, аккуратный заголовок */
-        margin-top: 8px;
-        margin-bottom: 4px;
+        font-size: 1.25rem;
+        line-height: 1.3;
+        margin: 0 0 4px 0;
         color: var(--text-main);
         font-weight: 800;
+        letter-spacing: -0.015em;
       }
 
       .subtitle {
-        text-align: center;
         color: var(--text-muted);
-        margin-bottom: 20px;
-        font-size: 0.95rem;
+        font-size: 0.82rem;
+        margin: 0 0 12px 0;
       }
 
-      .header-actions {
+      .sidebar-actions {
         display: flex;
-        flex-direction: column;
-        gap: 12px;
-        margin-bottom: 20px;
-      }
-
-      .search-row {
-        display: flex;
-        justify-content: space-between;
         align-items: center;
-        gap: 12px;
-      }
-
-      .search-container {
-        flex-grow: 1;
-        position: relative;
-      }
-
-      .search-input {
-        width: 100%;
-        padding: 8px 40px 8px 12px;
-        font-size: 0.95rem;
-        border: 1px solid var(--border);
-        border-radius: var(--radius-sm);
-        outline: none;
-        box-sizing: border-box;
-        transition:
-          border-color 0.15s,
-          box-shadow 0.15s;
-      }
-
-      .search-input:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-      }
-
-      .search-hint {
-        position: absolute;
-        right: 8px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 0.7rem;
-        color: #94a3b8;
-        border: 1px solid var(--border);
-        border-radius: 4px;
-        padding: 1px 5px;
-        pointer-events: none;
-        background: #f8fafc;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-subtle);
       }
 
       .nav-link {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         color: var(--primary);
         text-decoration: none;
         font-weight: 600;
-        font-size: 0.9rem;
+        font-size: 0.82rem;
         white-space: nowrap;
-        transition: color 0.15s;
+        padding: 4px 8px;
+        margin-left: -8px;
+        border-radius: 6px;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
       }
 
       .nav-link:hover {
+        background-color: var(--primary-soft);
         color: var(--primary-hover);
-        text-decoration: underline;
       }
 
-      /* Кнопки переключения категорий */
-      .filters-container {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 4px;
-      }
-
-      .filter-btn {
-        background: var(--card-bg);
+      .theme-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        background: var(--surface-subtle);
         border: 1px solid var(--border);
-        border-radius: 20px;
-        padding: 5px 12px;
+        color: var(--text-muted);
+        border-radius: 6px;
+        padding: 4px 9px;
         font-size: 0.8rem;
         font-weight: 600;
         cursor: pointer;
-        color: var(--text-muted);
         transition: all 0.15s ease;
+      }
+
+      .theme-btn:hover {
+        color: var(--text-main);
+        border-color: var(--primary-border);
+        background: var(--surface-hover);
+      }
+
+      /* Блок фильтров категорий */
+      .sidebar-section-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        padding: 0 6px;
+        margin-bottom: 6px;
+      }
+
+      .filters-wrapper {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        flex: 1;
+      }
+
+      .filters-container {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .filter-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
+        padding: 7px 10px;
+        font-size: 0.86rem;
+        font-weight: 500;
+        cursor: pointer;
+        color: var(--text-reading);
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease,
+          border-color 0.15s ease;
         user-select: none;
       }
 
       .filter-btn:hover {
-        border-color: var(--primary);
-        color: var(--primary);
+        background-color: var(--surface);
+        border-color: var(--border);
       }
 
       .filter-btn.active {
-        background-color: var(--primary);
-        border-color: var(--primary);
+        background-color: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: var(--primary);
+        font-weight: 600;
+      }
+
+      .filter-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .filter-count {
+        font-size: 0.74rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        background: var(--surface-hover);
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .filter-btn.active .filter-count {
+        background: var(--primary);
         color: #ffffff;
       }
 
-      /* Карточка категории */
-      .category {
-        background: var(--card-bg);
+      /* Подсказка горячих клавиш */
+      .kbd-guide {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        line-height: 1.4;
+      }
+
+      .kbd-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      kbd {
+        font-family: inherit;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 1px 5px;
+        color: var(--text-reading);
+      }
+
+      /* Основная область чтения */
+      .main-area {
+        min-width: 0;
+        max-width: 780px;
+      }
+
+      /* Липкая панель поиска и управления */
+      .search-sticky {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--bg);
+        padding: 4px 0 14px;
+        margin-bottom: 6px;
+      }
+
+      .search-container {
+        position: relative;
+      }
+
+      .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+      }
+
+      .search-input {
+        width: 100%;
+        padding: 12px 110px 12px 42px;
+        font-size: 0.96rem;
+        background: var(--surface);
+        color: var(--text-main);
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
-        padding: 16px 20px; /* Компактные отступы внутри карт */
-        margin-bottom: 16px;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        outline: none;
+        box-shadow: var(--shadow-sm);
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+
+      .search-input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .search-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+      }
+
+      .search-hint {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 2px 7px;
+        pointer-events: none;
+        background: var(--surface-subtle);
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border: none;
+        border-radius: 6px;
+        background: var(--surface-hover);
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+
+      .search-clear:hover {
+        background: var(--border);
+        color: var(--text-main);
+      }
+
+      .toolbar-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 10px;
+        min-height: 28px;
+      }
+
+      .toolbar-status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.84rem;
+        color: var(--text-muted);
+      }
+
+      .results-summary {
+        color: var(--primary);
+        font-weight: 600;
+        font-size: 0.85rem;
+      }
+
+      .context-label {
+        color: var(--text-muted);
+        font-size: 0.84rem;
+      }
+
+      .toggle-all-btn {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text-reading);
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+      }
+
+      .toggle-all-btn:hover {
+        border-color: var(--primary-border);
+        color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      /* Секция категории */
+      .category {
+        margin-bottom: 28px;
       }
 
       .category-title {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: 700;
-        margin-top: 0;
-        margin-bottom: 12px;
+        margin: 0 0 12px 0;
+        padding: 0 4px 8px;
         color: var(--text-main);
         border-bottom: 1px solid var(--border);
-        padding-bottom: 6px;
         display: flex;
         justify-content: space-between;
         align-items: center;
+        letter-spacing: -0.01em;
       }
 
       .category-count {
         font-size: 0.75rem;
-        background: #f1f5f9;
+        background: var(--surface);
+        border: 1px solid var(--border);
         color: var(--text-muted);
-        padding: 2px 6px;
+        padding: 2px 9px;
         border-radius: 999px;
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
 
-      /* Блок отдельного вопроса */
+      .questions-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      /* Отдельная карточка вопроса-ответа */
       .question-block {
-        border-bottom: 1px solid #f1f5f9;
-        padding: 10px 0; /* Меньше вертикальных пустот */
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        transition:
+          border-color 0.18s ease,
+          box-shadow 0.18s ease;
+        overflow: hidden;
       }
 
-      .question-block:last-child {
-        border-bottom: none;
+      .question-block:hover {
+        border-color: var(--primary-border);
+      }
+
+      .question-block.is-open {
+        border-color: var(--primary-border);
+        box-shadow: var(--shadow-open);
       }
 
       .question {
         cursor: pointer;
         font-weight: 600;
-        font-size: 0.95rem;
+        font-size: 0.98rem;
+        line-height: 1.45;
         color: var(--text-main);
         display: flex;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
+        gap: 12px;
         user-select: none;
-        transition:
-          color 0.15s,
-          background-color 0.15s;
-        border-radius: 6px;
-        padding: 4px 6px;
-        margin: -4px -6px;
+        padding: 13px 16px;
+        scroll-margin-top: 124px;
+        scroll-margin-bottom: 24px;
+        transition: background-color 0.15s ease;
       }
 
       .question:hover {
-        color: var(--primary);
+        background-color: var(--surface-subtle);
+      }
+
+      .question:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: -2px;
       }
 
       .question.kbd-selected {
-        background-color: #eff6ff;
-        outline: 1px solid #bfdbfe;
+        background-color: var(--primary-soft);
+        box-shadow: inset 3px 0 0 var(--primary);
+      }
+
+      .question-main {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .question-num {
+        font-size: 0.74rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        opacity: 0.75;
+        flex-shrink: 0;
+        min-width: 18px;
+      }
+
+      .question-text {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: break-word;
       }
 
       .question-arrow {
-        font-size: 0.75rem;
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
         color: var(--text-muted);
-        transition:
-          transform 0.15s,
-          color 0.15s;
         flex-shrink: 0;
-        margin-left: 8px;
+        margin-top: -1px;
+        transition:
+          transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+          color 0.15s,
+          background-color 0.15s;
       }
 
-      .question.active .question-arrow {
-        transform: rotate(90deg);
+      .question:hover .question-arrow {
+        background: var(--surface-hover);
         color: var(--primary);
       }
 
-      /* Ответ */
+      .question.active .question-arrow {
+        transform: rotate(180deg);
+        color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      /* Блок ответа — оптимизирован для вдумчивого чтения */
       .answer {
         display: none;
-        margin-top: 8px;
-        padding: 10px 14px;
-        background: #f8fafc;
-        border-left: 3px solid var(--primary);
-        border-radius: 0 6px 6px 0;
-        color: var(--text-muted);
-        font-size: 0.9rem;
-        white-space: pre-line;
-        line-height: 1.5;
+        border-top: 1px solid var(--border-subtle);
+        background: var(--surface-subtle);
+        padding: 16px 20px 18px;
       }
 
       .answer.show {
         display: block;
       }
 
-      /* Метка источника совпадения (показывается только при активном поиске) */
+      .answer-inner {
+        max-width: 68ch;
+        border-left: 3px solid var(--answer-accent);
+        padding-left: 16px;
+        color: var(--text-reading);
+        font-size: 0.96rem;
+        line-height: 1.7;
+        white-space: pre-line;
+        overflow-wrap: break-word;
+      }
+
+      .answer.show .answer-inner {
+        animation: answerReveal 0.16s ease-out;
+      }
+
+      @keyframes answerReveal {
+        from {
+          opacity: 0;
+          transform: translateY(-3px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* Выделение ключевых понятий внутри ответа */
+      .answer strong {
+        color: var(--text-main);
+        font-weight: 700;
+      }
+
+      /* Метка источника совпадения */
       .match-badge {
         display: inline-block;
         font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.02em;
-        padding: 1px 6px;
+        letter-spacing: 0.03em;
+        padding: 2px 7px;
         border-radius: 999px;
         margin-left: 8px;
         vertical-align: middle;
         white-space: nowrap;
       }
 
-      .match-badge.in-question {
-        background: #dbeafe;
-        color: #1d4ed8;
-      }
-
       .match-badge.in-answer {
-        background: #f1f5f9;
-        color: var(--text-muted);
+        background: var(--primary-soft);
+        color: var(--primary);
+        border: 1px solid var(--primary-border);
       }
 
-      /* Дополнительное оформление для вставок кода в тексте */
+      /* Вставки кода — спокойные, не «кричащие» */
       code {
         font-family:
           SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
-        background-color: #f1f5f9;
-        padding: 2px 4px;
-        border-radius: 4px;
-        font-size: 0.9em;
+        background-color: var(--code-bg);
+        border: 1px solid var(--code-border);
+        color: var(--code-text);
+        padding: 1px 5px;
+        border-radius: 5px;
+        font-size: 0.87em;
       }
 
       .question code {
-        color: #a1772a;
-      }
-
-      .answer code {
-        color: #e11d48;
+        background-color: var(--q-code-bg);
+        border-color: transparent;
+        color: var(--q-code-text);
       }
 
       mark.hl {
-        background-color: #fde68a;
-        color: inherit;
-        padding: 0 2px;
+        background-color: var(--hl-bg);
+        color: var(--hl-text);
+        padding: 1px 3px;
         border-radius: 3px;
         font-weight: inherit;
       }
 
+      /* Пустой результат и ошибки */
       .no-results {
         text-align: center;
         color: var(--text-muted);
-        padding: 30px 0;
-        font-size: 1rem;
+        padding: 40px 20px;
+        background: var(--surface);
+        border: 1px dashed var(--border);
+        border-radius: var(--radius-md);
+        font-size: 0.98rem;
       }
 
-      .results-summary {
-        text-align: center;
-        color: var(--text-muted);
+      .reset-btn {
+        margin-top: 12px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        border: 1px solid var(--primary-border);
+        border-radius: 6px;
+        padding: 6px 14px;
         font-size: 0.85rem;
-        margin-bottom: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .reset-btn:hover {
+        background: var(--primary);
+        color: #ffffff;
+      }
+
+      /* Адаптивность под планшеты и телефоны */
+      @media (max-width: 919px) {
+        .app-layout {
+          grid-template-columns: 1fr;
+          padding: 14px 14px 48px;
+          gap: 16px;
+        }
+
+        .sidebar {
+          position: static;
+          max-height: none;
+          gap: 12px;
+        }
+
+        .filters-container {
+          flex-direction: row;
+          flex-wrap: wrap;
+          gap: 6px;
+          overflow-y: visible;
+        }
+
+        .filter-btn {
+          width: auto;
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          padding: 5px 11px;
+          font-size: 0.8rem;
+        }
+
+        .filter-btn.active {
+          background-color: var(--primary);
+          border-color: var(--primary);
+          color: #ffffff;
+        }
+
+        .filter-btn.active .filter-count {
+          background: rgba(255, 255, 255, 0.22);
+          color: #ffffff;
+        }
+
+        .kbd-guide {
+          display: none;
+        }
+
+        .search-sticky {
+          padding-top: 8px;
+        }
+
+        .answer {
+          padding: 14px 14px 16px;
+        }
+
+        .answer-inner {
+          padding-left: 12px;
+        }
       }
     </style>
   </head>
   <body>
-    <h1>Библиотека вопросов</h1>
-
-    <div class="header-actions">
-      <!-- Строка поиска и ссылка -->
-      <div class="search-row">
-        <div class="search-container">
-          <input
-            type="text"
-            id="searchInput"
-            class="search-input"
-            placeholder="🔍 Быстрый поиск по вопросам и ответам..."
-          />
-          <span class="search-hint">начни печатать</span>
+    <div class="app-layout">
+      <!-- Левая панель навигации и настроек -->
+      <aside class="sidebar">
+        <div class="brand-card">
+          <h1>Библиотека вопросов</h1>
+          <p class="subtitle" id="totalStats">Загрузка базы знаний...</p>
+          <div class="sidebar-actions">
+            <a href="creator.html" class="nav-link">Панель управления ⚙️</a>
+            <button
+              type="button"
+              id="themeToggle"
+              class="theme-btn"
+              title="Переключить тему оформления"
+            >
+              🌙 Тема
+            </button>
+          </div>
         </div>
-        <a href="creator.html" class="nav-link">Панель управления ⚙️</a>
-      </div>
 
-      <!-- Кнопки категорий (выводятся под поиском) -->
-      <div id="filtersContainer" class="filters-container">
-        <!-- Кнопки создаются динамически через JS -->
-      </div>
+        <div class="filters-wrapper">
+          <div class="sidebar-section-label">Категории</div>
+          <div id="filtersContainer" class="filters-container">
+            <!-- Кнопки создаются динамически через JS -->
+          </div>
+        </div>
+
+        <div class="kbd-guide">
+          <span class="kbd-item"><kbd>↑</kbd><kbd>↓</kbd> выбор</span>
+          <span class="kbd-item"><kbd>Enter</kbd> открыть</span>
+          <span class="kbd-item"><kbd>Esc</kbd> сброс</span>
+        </div>
+      </aside>
+
+      <!-- Основная область чтения -->
+      <main class="main-area">
+        <div class="search-sticky">
+          <div class="search-container">
+            <span class="search-icon" aria-hidden="true">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="searchInput"
+              class="search-input"
+              placeholder="Быстрый поиск по вопросам и ответам..."
+            />
+            <span id="searchHint" class="search-hint">начни печатать</span>
+            <button
+              type="button"
+              id="searchClear"
+              class="search-clear"
+              aria-label="Очистить поиск"
+              title="Очистить поиск (Esc)"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="toolbar-meta">
+            <div class="toolbar-status">
+              <span
+                id="resultsSummary"
+                class="results-summary"
+                style="display: none"
+              ></span>
+              <span id="contextLabel" class="context-label"></span>
+            </div>
+            <button
+              type="button"
+              id="toggleAllBtn"
+              class="toggle-all-btn"
+              style="display: none"
+            >
+              Раскрыть все
+            </button>
+          </div>
+        </div>
+
+        <div id="content">
+          <div class="no-results">Загрузка вопросов...</div>
+        </div>
+      </main>
     </div>
-
-    <div
-      id="resultsSummary"
-      class="results-summary"
-      style="display: none"
-    ></div>
-    <div id="content">Загрузка вопросов...</div>
 
     <script>
       let allData = [];
-      let activeCategory = "all"; // Хранит выбранный фильтр ('all' или имя категории)
-      let searchQuery = ""; // Хранит текущую поисковую строку
+      let activeCategory = "all";
+      let searchQuery = "";
       let searchDebounceTimer = null;
 
       // Плоский список отрендеренных .question элементов (для навигации стрелками)
       let currentVisibleQuestions = [];
       let selectedIndex = -1;
+
+      const searchInput = document.getElementById("searchInput");
+      const searchHint = document.getElementById("searchHint");
+      const searchClear = document.getElementById("searchClear");
+      const toggleAllBtn = document.getElementById("toggleAllBtn");
+      const contextLabel = document.getElementById("contextLabel");
+      const totalStatsEl = document.getElementById("totalStats");
+      const themeToggleBtn = document.getElementById("themeToggle");
+
+      // ---------- Переключение светлой / тёмной темы ----------
+
+      function updateThemeButton() {
+        const isDark =
+          document.documentElement.getAttribute("data-theme") === "dark";
+        themeToggleBtn.innerText = isDark ? "☀️ Светлая" : "🌙 Тёмная";
+      }
+
+      themeToggleBtn.addEventListener("click", () => {
+        const isDark =
+          document.documentElement.getAttribute("data-theme") === "dark";
+        if (isDark) {
+          document.documentElement.removeAttribute("data-theme");
+          try {
+            localStorage.setItem("kb_theme", "light");
+          } catch (e) {}
+        } else {
+          document.documentElement.setAttribute("data-theme", "dark");
+          try {
+            localStorage.setItem("kb_theme", "dark");
+          } catch (e) {}
+        }
+        updateThemeButton();
+      });
+
+      updateThemeButton();
+
+      // ---------- Вспомогательные функции ----------
+
+      function pluralizeQuestions(count) {
+        const mod10 = count % 10;
+        const mod100 = count % 100;
+        if (mod10 === 1 && mod100 !== 11) return `${count} вопрос`;
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+          return `${count} вопроса`;
+        return `${count} вопросов`;
+      }
+
+      function updateSearchClearState() {
+        const hasValue = searchInput.value.length > 0;
+        searchHint.style.display = hasValue ? "none" : "inline-block";
+        searchClear.style.display = hasValue ? "inline-flex" : "none";
+      }
+
+      function updateExpandAllButtonState() {
+        if (currentVisibleQuestions.length === 0) {
+          toggleAllBtn.style.display = "none";
+          return;
+        }
+        toggleAllBtn.style.display = "inline-block";
+        const allOpen = currentVisibleQuestions.every((q) =>
+          q.classList.contains("active"),
+        );
+        toggleAllBtn.innerText = allOpen ? "Свернуть все" : "Раскрыть все";
+      }
+
+      function setQuestionState(qBlock, qDiv, aDiv, isOpen) {
+        qDiv.classList.toggle("active", isOpen);
+        aDiv.classList.toggle("show", isOpen);
+        qBlock.classList.toggle("is-open", isOpen);
+        qDiv.setAttribute("aria-expanded", String(isOpen));
+      }
 
       // ---------- Форматирование текста ----------
 
@@ -371,7 +966,6 @@
         return safeText;
       }
 
-      // Обратная совместимость (используется, когда поиск пустой)
       function formatMarkdown(text) {
         if (!text) return "";
         return applyInlineFormatting(escapeHtml(text));
@@ -401,8 +995,6 @@
         return dp[n];
       }
 
-      // Ищет query в text: сначала точное вхождение подстроки,
-      // затем — по словам, допуская опечатки (расстояние Левенштейна)
       function fuzzyMatch(text, query) {
         if (!query) return { match: false };
         const lowerText = text.toLowerCase();
@@ -410,8 +1002,6 @@
 
         const idx = lowerText.indexOf(lowerQuery);
         if (idx !== -1) {
-          // Совпадение в начале слова ценится чуть выше, чем в середине —
-          // помогает при примерно равных по длине совпадениях.
           const isWordStart =
             idx === 0 || /[^\p{L}\p{N}]/u.test(lowerText[idx - 1]);
           return {
@@ -423,7 +1013,6 @@
           };
         }
 
-        // Нечёткое сравнение по словам (юникод: буквы + цифры, работает с кириллицей)
         const wordRe = /[\p{L}\p{N}]+/gu;
         const threshold =
           lowerQuery.length <= 4 ? 1 : Math.ceil(lowerQuery.length / 4);
@@ -452,21 +1041,17 @@
         return { match: false };
       }
 
-      // Считает результат совпадения для сортировки по релевантности
-      // и возвращает информацию для подсветки
       function getMatchInfo(rawText, query) {
         if (!query)
           return { match: true, score: 0, safeText: escapeHtml(rawText) };
         const safeText = escapeHtml(rawText);
         const m = fuzzyMatch(safeText, query);
         if (!m.match) return { match: false, score: -1, safeText };
-        // Бонус за точное совпадение в начале слова
         let score = m.exact ? 2 : 1;
         if (m.exact && m.wordStart) score += 0.5;
         return { match: true, score, m, safeText };
       }
 
-      // Собирает финальный HTML вопроса/ответа с подсветкой найденного фрагмента
       function renderWithHighlight(info) {
         const safeText = info.safeText;
         if (!info.match || !info.m) {
@@ -487,36 +1072,60 @@
         .then((res) => res.json())
         .then((data) => {
           allData = data;
+          const totalItems = allData.reduce(
+            (sum, cat) => sum + (cat.items ? cat.items.length : 0),
+            0,
+          );
+          totalStatsEl.innerText = `${allData.length} разд. · ${pluralizeQuestions(totalItems)}`;
           renderCategoryButtons(allData);
           renderQuestions(allData);
         })
         .catch((err) => {
+          totalStatsEl.innerText = "Не удалось загрузить";
           document.getElementById("content").innerHTML = `
-                    <div class="no-results" style="color: #ef4444;">
-                        Ошибка загрузки вопросов. Убедитесь, что файл <strong>questions.json</strong> доступен.
-                    </div>`;
+            <div class="no-results" style="color: #ef4444;">
+              Ошибка загрузки вопросов. Убедитесь, что файл <strong>questions.json</strong> доступен.
+            </div>`;
           console.error(err);
         });
 
-      // Создание кнопок категорий в исходном порядке
+      function createFilterButton(label, count, categoryValue, isActive) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isActive ? "filter-btn active" : "filter-btn";
+        btn.dataset.category = categoryValue;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "filter-name";
+        nameSpan.innerText = label;
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "filter-count";
+        countSpan.innerText = count;
+
+        btn.appendChild(nameSpan);
+        btn.appendChild(countSpan);
+        btn.addEventListener("click", () => selectCategory(categoryValue));
+        return btn;
+      }
+
       function renderCategoryButtons(categories) {
         const container = document.getElementById("filtersContainer");
         container.innerHTML = "";
 
-        const allBtn = document.createElement("button");
-        allBtn.className = "filter-btn active";
-        allBtn.innerText = "Все";
-        allBtn.dataset.category = "all";
-        allBtn.addEventListener("click", () => selectCategory("all"));
-        container.appendChild(allBtn);
+        const totalCount = categories.reduce(
+          (sum, cat) => sum + (cat.items ? cat.items.length : 0),
+          0,
+        );
+        container.appendChild(
+          createFilterButton("Все разделы", totalCount, "all", true),
+        );
 
         categories.forEach((cat) => {
-          const btn = document.createElement("button");
-          btn.className = "filter-btn";
-          btn.innerText = cat.category;
-          btn.dataset.category = cat.category;
-          btn.addEventListener("click", () => selectCategory(cat.category));
-          container.appendChild(btn);
+          const count = cat.items ? cat.items.length : 0;
+          container.appendChild(
+            createFilterButton(cat.category, count, cat.category, false),
+          );
         });
       }
 
@@ -535,16 +1144,43 @@
         renderQuestions(allData, searchQuery, activeCategory);
       }
 
-      const searchInput = document.getElementById("searchInput");
       searchInput.addEventListener("input", (e) => {
+        updateSearchClearState();
         const value = e.target.value.trim();
-        // Небольшой дебаунс — на крупных базах вопросов не пересчитываем
-        // нечёткий поиск на каждое нажатие клавиши.
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => {
           searchQuery = value;
           renderQuestions(allData, searchQuery, activeCategory);
         }, 120);
+      });
+
+      function clearSearch(shouldBlur = false) {
+        clearTimeout(searchDebounceTimer);
+        searchInput.value = "";
+        searchQuery = "";
+        updateSearchClearState();
+        renderQuestions(allData, searchQuery, activeCategory);
+        if (shouldBlur) {
+          searchInput.blur();
+        } else {
+          searchInput.focus();
+        }
+      }
+
+      searchClear.addEventListener("click", () => clearSearch(false));
+
+      toggleAllBtn.addEventListener("click", () => {
+        if (!currentVisibleQuestions.length) return;
+        const allOpen = currentVisibleQuestions.every((q) =>
+          q.classList.contains("active"),
+        );
+        const targetOpen = !allOpen;
+        currentVisibleQuestions.forEach((qDiv) => {
+          const qBlock = qDiv.closest(".question-block");
+          const aDiv = qBlock.querySelector(".answer");
+          setQuestionState(qBlock, qDiv, aDiv, targetOpen);
+        });
+        updateExpandAllButtonState();
       });
 
       // ---------- Рендеринг списка вопросов ----------
@@ -563,9 +1199,6 @@
         const isSearching = !!query;
         let totalShown = 0;
 
-        // Собираем карточки категорий отдельно от их вставки в DOM,
-        // чтобы иметь возможность отсортировать категории между собой
-        // по релевантности (лучший результат — вопрос > ответ).
         const renderedCategories = [];
 
         categories.forEach((cat) => {
@@ -576,23 +1209,21 @@
           const categoryNameMatches =
             !query || cat.category.toLowerCase().includes(query.toLowerCase());
 
-          // Считаем релевантность и фильтруем вопросы
           const scoredItems = cat.items
             .map((item) => {
               const qInfo = getMatchInfo(item.question, query);
               const aInfo = getMatchInfo(item.answer, query);
               let include =
                 !query || categoryNameMatches || qInfo.match || aInfo.match;
-              // Приоритет: совпадение в вопросе > совпадение в ответе >
-              // совпадение только по названию категории.
+
               let score = -1;
               let source = null;
               if (qInfo.match) {
-                score = 10 + qInfo.score; // 11.5 / 11 / 10 в зависимости от типа совпадения
+                score = 10 + qInfo.score;
                 source = "question";
               }
               if (aInfo.match && (!qInfo.match || aInfo.score > 0)) {
-                const answerScore = aInfo.score; // 1..2.5
+                const answerScore = aInfo.score;
                 if (!qInfo.match) {
                   score = answerScore;
                   source = "answer";
@@ -605,8 +1236,6 @@
             })
             .filter((x) => x.include);
 
-          // Сортировка внутри карточки: сперва вопросы, где совпадение
-          // найдено прямо в тексте вопроса, затем — только в ответе.
           if (query) {
             scoredItems.sort((a, b) => b.score - a.score);
           }
@@ -614,32 +1243,43 @@
           if (scoredItems.length > 0) {
             totalShown += scoredItems.length;
 
-            const catDiv = document.createElement("div");
-            catDiv.className = "category";
+            const catSection = document.createElement("section");
+            catSection.className = "category";
 
             const title = document.createElement("h2");
             title.className = "category-title";
             title.innerHTML = `
-                        <span>${escapeHtml(cat.category)}</span>
-                        <span class="category-count">${scoredItems.length}</span>
-                    `;
-            catDiv.appendChild(title);
+              <span>${escapeHtml(cat.category)}</span>
+              <span class="category-count">${pluralizeQuestions(scoredItems.length)}</span>
+            `;
+            catSection.appendChild(title);
+
+            const listDiv = document.createElement("div");
+            listDiv.className = "questions-list";
 
             const catQuestionEls = [];
 
-            scoredItems.forEach(({ item, qInfo, aInfo, source }) => {
+            scoredItems.forEach(({ qInfo, aInfo, source }, idx) => {
               const qBlock = document.createElement("div");
               qBlock.className = "question-block";
 
               const qDiv = document.createElement("div");
               qDiv.className = "question";
+              qDiv.setAttribute("role", "button");
+              qDiv.setAttribute("tabindex", "0");
+              qDiv.setAttribute("aria-expanded", "false");
+
+              const qMain = document.createElement("div");
+              qMain.className = "question-main";
+
+              const qNum = document.createElement("span");
+              qNum.className = "question-num";
+              qNum.innerText = String(idx + 1).padStart(2, "0");
 
               const qText = document.createElement("span");
+              qText.className = "question-text";
               qText.innerHTML = renderWithHighlight(qInfo);
 
-              // Показываем бейдж только при активном поиске и только
-              // когда совпадение найдено в ответе, а не в вопросе —
-              // чтобы было понятно, почему результат оказался ниже.
               if (isSearching && source === "answer") {
                 const badge = document.createElement("span");
                 badge.className = "match-badge in-answer";
@@ -647,41 +1287,54 @@
                 qText.appendChild(badge);
               }
 
+              qMain.appendChild(qNum);
+              qMain.appendChild(qText);
+
               const arrow = document.createElement("span");
               arrow.className = "question-arrow";
-              arrow.innerHTML = "▶";
+              arrow.innerHTML = `
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>`;
 
-              qDiv.appendChild(qText);
+              qDiv.appendChild(qMain);
               qDiv.appendChild(arrow);
 
               const aDiv = document.createElement("div");
               aDiv.className = "answer";
-              aDiv.innerHTML = renderWithHighlight(aInfo);
 
-              qDiv.addEventListener("click", () => {
-                const isActive = qDiv.classList.toggle("active");
-                aDiv.classList.toggle("show");
-                arrow.innerHTML = isActive ? "▼" : "▶";
+              const aInner = document.createElement("div");
+              aInner.className = "answer-inner";
+              aInner.innerHTML = renderWithHighlight(aInfo);
+              aDiv.appendChild(aInner);
+
+              const toggleCurrent = () => {
+                const isOpen = !qDiv.classList.contains("active");
+                setQuestionState(qBlock, qDiv, aDiv, isOpen);
+                updateExpandAllButtonState();
+              };
+
+              qDiv.addEventListener("click", toggleCurrent);
+              qDiv.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toggleCurrent();
+                }
               });
 
-              // При активном поиске сразу раскрываем все найденные ответы
               if (isSearching) {
-                qDiv.classList.add("active");
-                aDiv.classList.add("show");
-                arrow.innerHTML = "▼";
+                setQuestionState(qBlock, qDiv, aDiv, true);
               }
 
               qBlock.appendChild(qDiv);
               qBlock.appendChild(aDiv);
-              catDiv.appendChild(qBlock);
+              listDiv.appendChild(qBlock);
 
               catQuestionEls.push(qDiv);
             });
 
-            // Лучший скор карточки — по нему сортируются сами категории,
-            // чтобы категория с совпадением в вопросе была выше категории,
-            // где нашлось совпадение только в ответе (даже если та шла
-            // раньше в исходном списке категорий).
+            catSection.appendChild(listDiv);
+
             const bestScore = scoredItems.reduce(
               (max, x) => Math.max(max, x.score),
               -1,
@@ -689,13 +1342,12 @@
 
             renderedCategories.push({
               bestScore,
-              element: catDiv,
+              element: catSection,
               questionEls: catQuestionEls,
             });
           }
         });
 
-        // Глобальная сортировка категорий по релевантности при поиске.
         if (isSearching) {
           renderedCategories.sort((a, b) => b.bestScore - a.bestScore);
         }
@@ -706,15 +1358,34 @@
         });
 
         if (renderedCategories.length === 0) {
-          container.innerHTML =
-            '<div class="no-results">По вашему запросу ничего не найдено 😕</div>';
+          const emptyDiv = document.createElement("div");
+          emptyDiv.className = "no-results";
+          emptyDiv.innerHTML = "<div>По вашему запросу ничего не найдено 😕</div>";
+          if (isSearching) {
+            const resetBtn = document.createElement("button");
+            resetBtn.type = "button";
+            resetBtn.className = "reset-btn";
+            resetBtn.innerText = "Сбросить поиск";
+            resetBtn.addEventListener("click", () => clearSearch(false));
+            emptyDiv.appendChild(resetBtn);
+          }
+          container.appendChild(emptyDiv);
           summaryEl.style.display = "none";
+          contextLabel.innerText = "";
         } else if (isSearching) {
-          summaryEl.style.display = "block";
+          summaryEl.style.display = "inline";
           summaryEl.innerText = `Найдено результатов: ${totalShown}`;
+          contextLabel.innerText =
+            selectedCategory === "all" ? "" : `в «${selectedCategory}»`;
         } else {
           summaryEl.style.display = "none";
+          contextLabel.innerText =
+            selectedCategory === "all"
+              ? `Все разделы · ${pluralizeQuestions(totalShown)}`
+              : `${selectedCategory} · ${pluralizeQuestions(totalShown)}`;
         }
+
+        updateExpandAllButtonState();
       }
 
       // ---------- Горячие клавиши ----------
@@ -735,17 +1406,11 @@
         el.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }
 
-      // Любая буква (рус/англ) или символ, если фокус ещё не в поиске,
-      // сразу переводит фокус в поле поиска — и символ вводится туда же.
-      // Пробел и служебные клавиши (стрелки, Enter, Ctrl+... и т.д.) не трогаем,
-      // чтобы не ломать обычное поведение страницы.
       document.addEventListener("keydown", (e) => {
         if (document.activeElement === searchInput) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key.length === 1 && e.key !== " ") {
           searchInput.focus();
-          // preventDefault не вызываем — символ сам допечатается в поле,
-          // т.к. на момент вставки символа фокус уже переключён.
         }
       });
 
@@ -765,10 +1430,7 @@
             currentVisibleQuestions[selectedIndex].click();
           }
         } else if (e.key === "Escape") {
-          searchInput.value = "";
-          searchQuery = "";
-          renderQuestions(allData, searchQuery, activeCategory);
-          searchInput.blur();
+          clearSearch(true);
         }
       });
     </script>
