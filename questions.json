@@ -829,44 +829,456 @@
   ]
 },
   {
-    "category": "Laravel",
-    "items": [
-      {
-        "question": "[Junior] Как проходит HTTP-запрос в Laravel?",
-        "answer": "Запрос проходит bootstrap приложения, middleware, маршрутизацию, контроллер и прикладную логику. Результат преобразуется в Response и проходит обратный путь через middleware. Контроллер желательно держать тонким: принять запрос, вызвать сценарий приложения и сформировать ответ."
-      },
-      {
-        "question": "[Senior] Как надёжно публиковать события в очередь после изменения БД?",
-        "answer": "Обычная транзакция БД не атомарна с брокером сообщений. Transactional Outbox сохраняет бизнес-изменение и запись события в одной транзакции, после чего отдельный процесс публикует событие. Потребители должны быть идемпотентными, поскольку доставка может повторяться."
-      }
-    ]
-  },
+  "category": "Laravel",
+  "items": [
+    {
+      "question": "[Junior/Middle] Как устроена архитектура Laravel?",
+      "answer": "Laravel — модульный фреймворк поверх компонентов Symfony и паттерна MVC, ядром которого выступает мощный Service Container (IoC) и система Service Providers. В современных версиях (11+) структура максимально облегчена: маршруты, middleware и обработка исключений настраиваются централизованно в bootstrap/app.php, а приложение легко наращивается пакетами и собственными модулями."
+    },
+    {
+      "question": "[Middle] Из каких этапов состоит жизненный цикл HTTP-запроса в Laravel?",
+      "answer": "Запрос попадает в public/index.php → подключается автозагрузчик Composer и создаётся экземпляр Application из bootstrap/app.php → HTTP Kernel запускает глобальные Middleware → регистрируются (register) и загружаются (boot) Service Providers → Router находит маршрут, выполняет route-middleware и вызывает Controller/Closure → Response отправляется клиенту, после чего срабатывают terminable middleware."
+    },
+    {
+      "question": "[Middle] Что такое Service Container и как работает autowiring?",
+      "answer": "Service Container (Illuminate\\Container\\Container) — это IoC-контейнер для управления созданием объектов и внедрением зависимостей. Через PHP Reflection API он автоматически подставляет нужные классы в конструкторы контроллеров, сервисов и джобов (autowiring), а интерфейсы привязываются к конкретным реализациям через bind(), singleton() или scoped()."
+    },
+    {
+      "question": "[Middle] Зачем нужны Service Providers и чем отличаются register() и boot()?",
+      "answer": "Service Providers (app/Providers/ и bootstrap/providers.php) — единая точка сборки и настройки модулей фреймворка и ваших сервисов. Метод register() вызывается первым и предназначен ТОЛЬКО для регистрации биндингов в контейнере (другие сервисы ещё не инициализированы). Метод boot() запускается после регистрации всех провайдеров — в нём безопасно вешать слушатели событий, политики, макросы и роуты."
+    },
+    {
+      "question": "[Middle] Как работают Facades (Фасады) в Laravel и какие у них минусы?",
+      "answer": "Фасад — статическая обёртка (наследник класса Facade с магическим __callStatic), которая по имени из getFacadeAccessor() достаёт реальный сервис из контейнера и проксирует вызов. Плюсы: лаконичный синтаксис и лёгкая подмена в тестах (Queue::fake(), Cache::shouldReceive()). Минусы: скрывают реальные зависимости класса (в отличие от DI через конструктор) и усиливают привязку бизнес-логики к фреймворку."
+    },
+    {
+      "question": "[Junior/Middle] Как устроен Routing в Laravel (Route Model Binding и кэш)?",
+      "answer": "Маршруты делятся на routes/web.php (сессии, cookies, CSRF) и routes/api.php (stateless). Route Model Binding автоматически находит модель Eloquent по параметру URL (включая кастомные ключи вроде {post:slug} и проверку вложенности через scopeBindings()). На продакшене роуты обязательно кэшируют командой php artisan route:cache (для этого в них не должно быть замыканий Closure)."
+    },
+    {
+      "question": "[Junior/Middle] Что такое Middleware и для чего нужен terminable middleware?",
+      "answer": "Middleware — цепочка фильтров HTTP-запроса (паттерн Pipeline / 'луковица'): код до $next($request) проверяет и меняет запрос (Auth, CSRF, RateLimiter, CORS), а код после — модифицирует Response. Если в классе определить метод terminate($request, $response), он выполнится уже ПОСЛЕ отправки ответа клиенту — удобно для логирования и аналитики без задержки пользователя."
+    },
+    {
+      "question": "[Junior] Какие типы контроллеров есть в Laravel и как держать их 'тонкими'?",
+      "answer": "Используют обычные контроллеры, ресурсные (--resource / --api со стандартными методами index, store, show, update, destroy) и однодейственные Invokable-контроллеры (__invoke). Чтобы контроллер оставался 'тонким', он не должен содержать SQL-запросы и бизнес-логику: только принять Form Request, вызвать Action/Service и вернуть Response или API Resource."
+    },
+    {
+      "question": "[Junior/Middle] Как работают Request и Response в Laravel?",
+      "answer": "Illuminate\\Http\\Request (расширяет Symfony Request) даёт удобный доступ к параметрам (input(), query(), file(), header(), user()). Для ответа используют хелперы response()->json(), view(), redirect() и download(), а возвращённые из контроллера модели, коллекции или API Resources Laravel автоматически преобразует в JSON-ответ."
+    },
+    {
+      "question": "[Junior] Как устроена Validation и почему нужно брать validated()?",
+      "answer": "Валидация ($request->validate() или Validator::make()) проверяет данные по набору правил (required, string, exists, уникальность, объекты Rule) и при сбое автоматически возвращает 422 JSON (для API) или редирект с ошибками (для Web). Всегда передавайте дальше результат $request->validated(), а не $request->all(), чтобы отбросить невалидированные и потенциально опасные поля."
+    },
+    {
+      "question": "[Junior/Middle] Зачем нужны Form Requests и из чего они состоят?",
+      "answer": "Form Request (php artisan make:request) выносит авторизацию и валидацию запроса из контроллера в отдельный класс. Ключевые методы: authorize() (проверка прав, отдаёт 403 при false), rules() (массив правил), messages()/attributes() и prepareForValidation() (очистка или приведение данных перед проверкой)."
+    },
+    {
+      "question": "[Junior/Middle] Что такое Eloquent ORM и как защищаться от Mass Assignment?",
+      "answer": "Eloquent реализует паттерн Active Record: класс модели привязан к таблице БД и содержит методы запросов, сохранения и связей. Чтобы при Model::create($data) злоумышленник не подменил служебные поля (например, role или balance), в модели задают белый список разрешённых для массового заполнения полей $fillable (либо используют $guarded — но $fillable безопаснее)."
+    },
+    {
+      "question": "[Middle] Какие связи (Relationships) есть в Eloquent и как победить N+1?",
+      "answer": "Основные связи: один-к-одному/многим (hasOne, hasMany, belongsTo), многие-ко-многим (belongsToMany через pivot-таблицу), сквозные (hasOneThrough, hasManyThrough) и полиморфные (morphTo, morphMany). Чтобы избежать N+1 запросов при переборе коллекции, используют жадную загрузку with('relation') или loadMissing(), а в dev-окружении включают Model::preventLazyLoading()."
+    },
+    {
+      "question": "[Junior/Middle] Когда выбирать Query Builder (DB::table) вместо Eloquent?",
+      "answer": "Query Builder — низкоуровневый конструктор запросов без создания объектов моделей, событий и мутаторов (возвращает лёгкие stdClass/массивы). Его выбирают для тяжёлых аналитических отчётов, сложных JOIN/агрегаций, массового экспорта и пакетных операций вроде upsert() или insert(), где Eloquent создаёт лишнюю нагрузку на память и CPU."
+    },
+    {
+      "question": "[Middle] Что такое Local и Global Scopes в Eloquent?",
+      "answer": "Scopes позволяют переиспользовать повторяющиеся условия фильтрации внутри моделей. Local Scope (метод scopeActive($query) или атрибут #[Scope]) вызывается явно в цепочке (User::active()->get()). Global Scope (класс-реализация Scope, как встроенный SoftDeletes) применяется ко всем запросам модели автоматически — будьте осторожны, чтобы скрытый фильтр не ломал админские или фоновые выборки."
+    },
+    {
+      "question": "[Middle] Как работают Accessors, Mutators и Casts в Eloquent?",
+      "answer": "Accessors форматируют атрибут при чтении, а Mutators преобразуют его перед записью в БД — в современном Laravel оба задаются одним методом через Attribute::make(get: ..., set: ...). Для стандартного приведения типов (boolean, array, json, datetime, Enum, encrypted) вместо ручных методов используют декларативное приведение через метод/свойство casts()."
+    },
+    {
+      "question": "[Middle] Как работают Events и Listeners и когда их выносить в очередь?",
+      "answer": "События (Events) отделяют факт произошедшего (OrderPaid::dispatch($order)) от побочных реакций в слушателях (Listeners). Если слушатель делает медленную внешнюю работу (отправка email, вебхуки, генерация отчётов), ему добавляют интерфейс ShouldQueue — тогда обработчик уйдёт в фоновую очередь и не задержит ответ пользователю."
+    },
+    {
+      "question": "[Middle] Что такое Observers и какие у них подводные камни?",
+      "answer": "Observer объединяет обработчики событий жизненного цикла модели (creating, created, updating, updated, deleting, saved). Они хороши для технических задач (генерация slug, сброс кеша), но опасны для сложной бизнес-логики: скрывают поток выполнения от разработчика, легко запускают бесконечные циклы при save() внутри updated и не срабатывают при массовых запросах вроде Model::where(...)->update(...)."
+    },
+    {
+      "question": "[Middle] Как работают Jobs и Queues (очереди) в Laravel?",
+      "answer": "Классы задач (ShouldQueue) отправляют тяжёлую работу в фоновые воркеры (php artisan queue:work) через Redis, Database или SQS. Для надёжности на проде задают число попыток ($tries), экспоненциальную задержку ($backoff), таймаут ($timeout), уникальность (ShouldBeUnique) от дублей, мониторят таблицу failed_jobs и держат воркеры под Supervisor или Horizon."
+    },
+    {
+      "question": "[Middle/Senior] Как устроен Events Broadcasting (работа в реальном времени)?",
+      "answer": "Broadcasting транслирует серверные события в браузер через WebSockets (нативный сервер Laravel Reverb, Pusher или Ably). Событие реализует ShouldBroadcast, выбирает канал в broadcastOn() (публичный, PrivateChannel или PresenceChannel с проверкой прав в routes/channels.php), а клиент подписывается на него через библиотеку Laravel Echo."
+    },
+    {
+      "question": "[Middle] Как эффективно работать с Cache в Laravel?",
+      "answer": "Единый фасад Cache (get, put, remember, forever) работает поверх Redis, Memcached, Database или File. Для защиты от гонки запросов и повторных списаний применяют атомарные блокировки (Cache::lock('key', 10)->block(5, ...)), а для массовой инвалидации связанных записей — теги (Cache::tags(['catalog'])->flush() на Redis/Memcached)."
+    },
+    {
+      "question": "[Middle/Senior] Для каких задач используют Redis в Laravel и что важно на проде?",
+      "answer": "В Laravel Redis часто закрывает сразу 4 роли: распределённый кеш, брокер очередей (под Horizon), хранилище сессий и rate limiter / pub-sub для Broadcasting. На продакшене важно разделять базы или инстансы по политике памяти (maxmemory-policy): для очередей и сессий обязательно noeviction (чтобы не терять задачи), а для кеша — allkeys-lru."
+    },
+    {
+      "question": "[Junior/Middle] Как устроены Sessions в Laravel?",
+      "answer": "Сессии сохраняют состояние пользователя между запросами (драйверы file, cookie, database, redis, memcached). На одном сервере удобно использовать database или redis, а при горизонтальном масштабировании на несколько серверов (и при работе с Octane) — только общее хранилище вроде redis. Работа с данными идёт через $request->session() или хелпер session()."
+    },
+    {
+      "question": "[Junior/Middle] Как работает Authentication (Guards и Providers)?",
+      "answer": "Аутентификация опирается на два слоя в config/auth.php: Guard определяет, КАК распознаётся пользователь в запросе (session по куке или token/sanctum по заголовку), а Provider определяет, ОТКУДА и как его загрузить (обычно eloquent через модель User). Из коробки поддерживаются хеширование Bcrypt/Argon2id, защита от брутфорса и 'Remember Me'."
+    },
+    {
+      "question": "[Middle] Как работают Authorization и Policies?",
+      "answer": "Policy — класс с правами доступа к конкретной модели Eloquent (методы viewAny, view, create, update, delete и фильтр before() для админа). Политики проверяют через $this->authorize('update', $post), Gate::authorize(), middleware ->can('update', 'post') и Blade-директиву @can, получая 403 при отказе."
+    },
+    {
+      "question": "[Middle] Что такое Gates и когда они удобнее Policies?",
+      "answer": "Gate — это именованное правило авторизации в виде замыкания (Gate::define('view-analytics', fn ($user) => ...)), регистрируемое в AppServiceProvider. В отличие от Policies, которые привязаны к конкретным моделям, Gates применяют для общих прав вроде доступа в админку, биллинг или скачивания сводных отчётов."
+    },
+    {
+      "question": "[Middle] В чём разница между Laravel Sanctum и Laravel Passport?",
+      "answer": "Sanctum — лёгкий инструмент по умолчанию: даёт SPA-аутентификацию через защищённые cookie-сессии и простые API-токены для мобильных приложений и клиентов (Personal Access Tokens с abilities). Passport — полноценный OAuth 2.0 сервер (Authorization Code, Client Credentials, PKCE, Refresh-токены), который нужен только при реальных требованиях стандарта OAuth2 или внешнего SSO."
+    },
+    {
+      "question": "[Middle] Зачем нужны API Resources и метод whenLoaded()?",
+      "answer": "API Resources (JsonResource, ResourceCollection) — слой трансформации моделей в стабильный JSON-контракт, изолирующий публичный API от изменений в таблицах БД. Условный метод $this->whenLoaded('comments') включает вложенную связь в ответ только в том случае, если она уже была подгружена заранее через with(), защищая API от случайных N+1 запросов."
+    },
+    {
+      "question": "[Junior] Как работают Migrations и на что смотреть при выкатке на прод?",
+      "answer": "Миграции (up() и down(), запуск php artisan migrate) версионируют структуру БД в коде. На продакшене важно делать миграции обратно-совместимыми для zero-downtime деплоя (не удалять и не переименовывать колонки, пока старая версия кода ещё обслуживает запросы), не править уже применённые в git миграции и осторожно менять крупные таблицы."
+    },
+    {
+      "question": "[Junior/Middle] В чём разница между Seeders и Factories?",
+      "answer": "Factories описывают шаблон генерации тестовых моделей со случайными данными через Faker и поддерживают модификаторы состояний (state(), count()) — их активно используют в автотестах и локально. Seeders (DatabaseSeeder) отвечают за наполнение БД: либо вызывают фабрики для разработки, либо засевают обязательные справочники (роли, валюты) для продакшена."
+    },
+    {
+      "question": "[Middle/Senior] Как правильно использовать Database Transactions и afterCommit()?",
+      "answer": "DB::transaction(fn () => ..., attempts: 3) автоматически делает commit или rollback при ошибке и повторяет транзакцию при Deadlock. Важный нюанс: отправку писем, событий и задач в очередь внутри транзакции нужно оборачивать в DB::afterCommit(...) (или ставить $afterCommit = true в Job/Listener), иначе воркер запустится раньше COMMIT и не увидит запись в БД."
+    },
+    {
+      "question": "[Junior/Middle] В чём разница между Mail (Mailable) и Notifications?",
+      "answer": "Mailable отвечает исключительно за email-письма (Blade/Markdown-шаблоны, вложения, заголовки). Notification — мультиканальная система уведомлений, позволяющая одним классом отправлять сообщение сразу по нескольким каналам (mail, database, SMS, Slack, Telegram через метод via()). Оба варианта для продакшена помечают интерфейсом ShouldQueue."
+    },
+    {
+      "question": "[Junior/Middle] Как устроена работа с файлами через Storage (Filesystem)?",
+      "answer": "Фасад Storage (поверх Flysystem) предоставляет единый интерфейс для локальных дисков и облачных хранилищ вроде AWS S3 / MinIO (put, get, delete, temporaryUrl). Для крупных файлов используют потоковые методы (readStream, writeStream) вместо загрузки в память, а публичную папку storage/app/public пробрасывают через php artisan storage:link."
+    },
+    {
+      "question": "[Middle] Как работает Task Scheduling и защита от наложения задач?",
+      "answer": "Планировщик описывает расписание консольных команд, джобов и замыканий прямо в PHP-коде (routes/console.php), а на сервере в cron добавляют ровно одну минутную запись schedule:run. Чтобы долгая задача не запустилась повторно поверх себя, добавляют ->withoutOverlapping(), а при нескольких серверах за балансировщиком — ->onOneServer()."
+    },
+    {
+      "question": "[Middle/Senior] Что такое Laravel Horizon?",
+      "answer": "Официальная панель мониторинга и оркестратор воркеров очередей (работает только поверх Redis). Позволяет в config/horizon.php настраивать автоматическое масштабирование числа процессов под нагрузкой, отслеживать время и пропускную способность очередей, фильтровать задачи по тегам и в один клик перезапускать упавшие джобы."
+    },
+    {
+      "question": "[Middle] Зачем нужен Laravel Telescope и почему с ним осторожны на продакшене?",
+      "answer": "Telescope — мощный инструмент отладки для разработки, перехватывающий все запросы, SQL, исключения, логи, кеш, письма и очереди. На продакшене его отключают или жёстко фильтруют, так как постоянная запись телеметрии в БД создаёт ощутимую нагрузку и раздувает таблицы — для продакшн-мониторинга лучше подходит лёгкий Laravel Pulse или Sentry."
+    },
+    {
+      "question": "[Middle] Как устроено тестирование в Laravel (PHPUnit и Pest)?",
+      "answer": "Тесты делят на Unit (чистая логика классов без загрузки фреймворка) и Feature (проверка HTTP-эндпоинтов, БД и очередей в сборе). Laravel даёт удобный трейт RefreshDatabase и фейки (Queue::fake(), Mail::fake(), Http::fake()). Pest работает поверх PHPUnit и предлагает более лаконичный синтаксис с expect(), наборами данных (datasets) и архитектурными тестами arch()."
+    },
+    {
+      "question": "[Senior] Что такое Laravel Octane и в чём его главная опасность?",
+      "answer": "Octane запускает Laravel в long-running режиме поверх FrankenPHP, RoadRunner или Swoole: приложение инициализируется в памяти один раз и обслуживает тысячи запросов подряд, давая кратный рост RPS. Опасность: статические свойства, синглтоны с состоянием и неаккуратные глобальные данные не сбрасываются между запросами и могут утечь от одного пользователя другому или вызвать утечку RAM."
+    },
+    {
+      "question": "[Middle/Senior] Как оптимизируют производительность Laravel на продакшене?",
+      "answer": "Базовый набор: php artisan optimize (кэш конфигов, роутов, событий и шаблонов), composer install --no-dev -o, настроенный OPcache, устранение N+1 в Eloquent и отказ от лишней гидрации моделей в отчётах в пользу Query Builder. Тяжёлую работу выносят в очереди (Horizon), горячие данные — в Redis, а при нехватке RPS переходят на Laravel Octane."
+    },
+    {
+      "question": "[Senior] Как строят архитектуру крупных приложений на Laravel?",
+      "answer": "Чтобы код не превратился в кашу из 'толстых' моделей и контроллеров, переходят к Action-классам (один сценарий = один класс), DTO/Value Objects вместо нетипизированных массивов и модульному монолиту (разбиение по доменам вроде src/Domains/Billing, Orders, Auth со своими контрактами). Архитектурные границы закрепляют тестами (Pest Arch / Deptrac) и строгим статическим анализом (Larastan)."
+    }
+  ]
+},
   {
-    "category": "Symfony",
-    "items": [
-      {
-        "question": "[Middle] Что такое Symfony Dependency Injection Container?",
-        "answer": "Контейнер собирает граф сервисов по конфигурации. Autowiring использует типы аргументов конструктора для подбора зависимостей. Неоднозначные интерфейсы и скалярные параметры требуют явной настройки. Сервисам лучше передавать конкретные зависимости, а не весь контейнер."
-      },
-      {
-        "question": "[Senior] Что делает Doctrine Unit of Work?",
-        "answer": "Unit of Work отслеживает управляемые сущности и при `flush()` вычисляет изменения, отправляя SQL-команды. Identity Map гарантирует один объект для одной записи в пределах EntityManager. `flush()` не всегда означает commit внешней транзакции; учитывайте управление транзакциями и состояние EntityManager после ошибок."
-      }
-    ]
-  },
+  "category": "Symfony",
+  "items": [
+    {
+      "question": "[Junior/Middle] Как устроена архитектура Symfony?",
+      "answer": "Symfony строится как набор независимых, слабо связанных PHP-компонентов (HttpFoundation, Routing, DI, Console и др.), которые можно использовать как по отдельности (на них опираются Laravel, Composer и Drupal), так и вместе в виде фулл-стек фреймворка. Проект собирается из минимального ядра с помощью Symfony Flex — системы рецептов, автоматически добавляющей пакеты и базовые конфиги в config/."
+    },
+    {
+      "question": "[Middle] Что такое HttpKernel и какова его роль?",
+      "answer": "Компонент HttpKernel — сердце обработки HTTP-запросов, преобразующее входящий объект Request в исходящий Response через метод handle(). Он координирует весь поток: запускает события ядра, находит контроллер, подставляет его аргументы и перехватывает исключения, полностью изолируя приложение от глобальных переменных PHP."
+    },
+    {
+      "question": "[Junior/Middle] Как работают Request и Response в Symfony?",
+      "answer": "Классы HttpFoundation (Request, Response, JsonResponse, RedirectResponse, BinaryFileResponse) объектно инкапсулируют HTTP-протокол: query/request-параметры, заголовки, файлы и тело запроса (getPayload()). В современных контроллерах входящие данные удобно сразу преобразовывать и валидировать в типизированные DTO через атрибуты #[MapRequestPayload] и #[MapQueryString]."
+    },
+    {
+      "question": "[Middle/Senior] Из каких этапов состоит Kernel Lifecycle (жизненный цикл запроса)?",
+      "answer": "Метод HttpKernel::handle() опирается на события: kernel.request (роутинг, безопасность, ранний ответ из кеша) → kernel.controller и kernel.controller_arguments (определение контроллера и сбор аргументов) → выполнение контроллера (если вернул не Response, срабатывает kernel.view) → kernel.response (CORS, заголовки, cookies) → отправка ответа клиенту → kernel.terminate (фоновые задачи вроде писем и логов). При ошибке на любом шаге запускается kernel.exception."
+    },
+    {
+      "question": "[Junior/Middle] Как устроен Routing в Symfony?",
+      "answer": "Компонент Routing сопоставляет URL и HTTP-метод с контроллером и компилирует маршруты в быстрый PHP-массив. В современных проектах маршруты объявляют PHP-атрибутами #[Route('/posts/{slug}', methods: ['GET'])] прямо над контроллером или его методами. Параметры URL автоматически пробрасываются в аргументы метода, вплоть до автоподгрузки сущностей Doctrine (#[MapEntity])."
+    },
+    {
+      "question": "[Junior] Как устроены контроллеры (Controllers) в Symfony?",
+      "answer": "Контроллер в Symfony — любой callable (обычно наследник AbstractController или отдельный invokable-класс с атрибутом #[AsController], не требующий наследования). Его задача — принять запрос, делегировать работу сервису или шине команд и вернуть Response; прямые запросы к БД и бизнес-логику в контроллерах не держат, а зависимости внедряют через конструктор или аргументы экшена."
+    },
+    {
+      "question": "[Middle] Как устроен Dependency Injection Container и почему он компилируемый?",
+      "answer": "DI-контейнер управляет созданием сервисов и графом их зависимостей (по умолчанию сервисы ленивые и переиспользуются как shared). Ключевое преимущество Symfony — контейнер компилируется в чистый PHP-код в var/cache/ и проверяется на этапе сборки (Compiler Passes), поэтому в продакшене нет накладных расходов на Reflection при каждом запросе."
+    },
+    {
+      "question": "[Middle] В чём разница между Autowiring и Autoconfiguration?",
+      "answer": "Autowiring автоматически определяет и подставляет нужные зависимости в конструктор сервиса по type-hint аргументов без ручного описания каждого параметра. Autoconfiguration автоматически вешает системные теги (tags) и настройки на классы в зависимости от реализуемых ими интерфейсов или атрибутов (например, любая команда Console или подписчик событий регистрируется сама)."
+    },
+    {
+      "question": "[Middle] Как настраиваются сервисы (Service Configuration)?",
+      "answer": "Базовая настройка идёт через config/services.yaml (или PHP-конфиги), где включены autowire и autoconfigure для каталога src/, а тонкая привязка делается прямо в коде через PHP-атрибуты: #[Autowire('%env(API_KEY)%')], #[AsDecorator], #[Target] или #[AutoconfigureTag]. В YAML также удобно связывать интерфейсы с реализациями и переопределять сервисы для конкретных окружений (when@prod, when@test)."
+    },
+    {
+      "question": "[Middle] Что такое Bundles и стоит ли создавать их внутри проекта?",
+      "answer": "Bundle — это модульный пакет расширения для Symfony, подключающий инфраструктуру, конфиги и сервисы (DoctrineBundle, SecurityBundle, TwigBundle). Для структурирования бизнес-кода внутри одного приложения собственные бандлы создавать не рекомендуется — достаточно обычных неймспейсов и папок в src/; бандлы пишут только для переиспользуемых библиотек между разными проектами."
+    },
+    {
+      "question": "[Middle] Как работает компонент EventDispatcher?",
+      "answer": "EventDispatcher реализует паттерн Mediator/Observer для слабо связанного взаимодействия между частями приложения. Сервис отправляет событие вызовом $dispatcher->dispatch(new OrderPaidEvent($order)), а подписчики реагируют на него согласно приоритету (поддерживается StoppableEventInterface для остановки цепочки). На нём работают как системные события HttpKernel, так и доменные события."
+    },
+    {
+      "question": "[Middle] В чём разница между Event Listener и Event Subscriber?",
+      "answer": "Event Listener — любой метод или класс, привязанный к событию (удобнее всего через атрибут #[AsEventListener] прямо над методом). Event Subscriber — класс, реализующий EventSubscriberInterface со статическим методом getSubscribedEvents(). Listener лаконичен для одиночной реакции, а Subscriber практичнее, когда один класс обрабатывает несколько событий и хранит правила подписки внутри себя."
+    },
+    {
+      "question": "[Middle/Senior] Как в Symfony реализуется аналог HTTP Middleware через Kernel Events?",
+      "answer": "В HTTP-слое Symfony вместо классической цепочки Middleware (как в Laravel или PSR-15) используются события HttpKernel: подписчики на kernel.request (с приоритетами) выполняют код до контроллера (Auth, локаль, RateLimiter), а на kernel.response и kernel.terminate — после. При этом внутри компонента Messenger полноценная модель Middleware используется напрямую."
+    },
+    {
+      "question": "[Middle] Как устроена Doctrine ORM и чем Data Mapper отличается от Active Record?",
+      "answer": "Doctrine реализует паттерн Data Mapper: доменные сущности (Entity) — обычные PHP-классы (POPO), ничего не знающие о БД, соединениях и SQL. Всю работу по отслеживанию изменений, построению запросов и маппингу берёт на себя EntityManager и прослойка метаданных. Это сложнее в освоении, чем Active Record (Eloquent), но идеально изолирует бизнес-домен в сложных проектах и DDD."
+    },
+    {
+      "question": "[Junior/Middle] Какова роль Entity и Repository в Doctrine?",
+      "answer": "Entity — PHP-класс с атрибутами маппинга (#[ORM\\Entity], #[ORM\\Column], #[ORM\\ManyToOne]), представляющий доменную сущность и её связи. Repository (обычно наследник ServiceEntityRepository) инкапсулирует сложные выборки и DQL/QueryBuilder-запросы к этим сущностям. Сами изменения сохраняются через EntityManager (persist + flush), а не внутри Entity."
+    },
+    {
+      "question": "[Junior/Middle] Как работают Doctrine Migrations?",
+      "answer": "Команда doctrine:migrations:diff сравнивает PHP-описание ваших Entity с реальной схемой БД и генерирует PHP-класс миграции с SQL-запросами в up() и down(), а doctrine:migrations:migrate накатывает их. Сгенерированный код всегда нужно проверять глазами: Doctrine может сгенерировать DROP+ADD вместо RENAME или тяжёлые блокирующие ALTER на больших таблицах."
+    },
+    {
+      "question": "[Middle/Senior] Что такое UnitOfWork и как работают persist() и flush()?",
+      "answer": "UnitOfWork внутри EntityManager отслеживает все загруженные и новые сущности (состояния: New, Managed, Detached, Removed). Вызов $em->persist($entity) лишь берёт новый объект под наблюдение (SQL-запросов ещё нет). Вызов $em->flush() вычисляет diff изменений (changeset), выстраивает правильный порядок INSERT/UPDATE/DELETE с учётом внешних ключей и атомарно выполняет всё в одной транзакции БД."
+    },
+    {
+      "question": "[Middle/Senior] Что такое Identity Map в Doctrine и о чём важно помнить?",
+      "answer": "Identity Map гарантирует, что в рамках одного экземпляра EntityManager запись БД с одним ID представлена ровно одним объектом в памяти (повторный find() вернёт тот же экземпляр без перезаписи несохранённых правок). Подводный камень для воркеров Messenger и массового импорта: Identity Map накапливает все объекты в RAM, поэтому при пакетной обработке обязательно вызывают $em->clear()."
+    },
+    {
+      "question": "[Middle/Senior] Как работает Lazy Loading в Doctrine?",
+      "answer": "Связи ToOne и ToMany по умолчанию загружаются лениво (fetch='LAZY'): пока код не обратится к полю или коллекции, запрос в БД не уходит. Исторически Doctrine генерировала дочерние Proxy-классы поверх сущностей (из-за чего классы Entity нельзя было делать final), а с приходом нативных lazy objects в PHP 8.4 обходится уже без кодогенерации. Чтобы не ловить N+1 в списках, связи подгружают явным JOIN в QueryBuilder."
+    },
+    {
+      "question": "[Middle] Как устроен компонент Symfony Forms?",
+      "answer": "Symfony Forms (классы AbstractType) строит HTML-формы, автоматически связывает введённые данные с объектами или DTO, применяет Data Transformers (например, текст в DateTimeImmutable), включает CSRF-защиту и запускает Validator. Для SSR-проектов и админок это мощный инструмент, но для JSON REST API его обычно не используют, заменяя на #[MapRequestPayload] + Serializer + Validator."
+    },
+    {
+      "question": "[Junior/Middle] Как работает компонент Validator?",
+      "answer": "Validator проверяет объекты, DTO и массивы по декларативным ограничениям-атрибутам (#[Assert\\NotBlank], #[Assert\\Email], кастомные Constraint + ConstraintValidator). Поддерживает группы валидации (разные правила для создания и редактирования одной модели), каскадную проверку вложенных объектов (#[Assert\\Valid]) и автоматически интегрирован с #[MapRequestPayload] (возвращает 422 при ошибке)."
+    },
+    {
+      "question": "[Middle] Как устроен Symfony Serializer?",
+      "answer": "Serializer переводит графы объектов в JSON/XML/CSV и обратно за два этапа: Normalizer (объект ↔ массив) и Encoder (массив ↔ строка). Гибко управляется атрибутами: #[Groups(['user:read'])] задаёт наборы полей для разных эндпоинтов, #[SerializedName] меняет имена ключей, а #[DiscriminatorMap] позволяет десериализовать полиморфные типы."
+    },
+    {
+      "question": "[Middle] Как устроен Security Component?",
+      "answer": "Система безопасности конфигурируется в security.yaml вокруг Firewalls (зоны защиты по URL, с stateless: true для API без сессий), UserProvider (источник UserInterface из БД или токена) и PasswordHasher (автовыбор Bcrypt/Argon2id). Компонент чётко разделяет аутентификацию (кто пользователь) и авторизацию (что ему можно)."
+    },
+    {
+      "question": "[Middle] Как работают Authentication и Authorization?",
+      "answer": "Современная аутентификация (Passport-система) реализуется через Authenticators (AbstractAuthenticator): метод authenticate() возвращает Passport с бейджами (UserBadge, PasswordCredentials и др.), а ядро проверяет их. Авторизация контролирует доступ через access_control по URL, атрибут #[IsGranted('ROLE_ADMIN')] на контроллерах/методах и AccessDecisionManager (стратегии unanimous, consensus, affirmative)."
+    },
+    {
+      "question": "[Middle] Что такое Security Voters и зачем они нужны?",
+      "answer": "Voter — отдельный сервис-класс (наследник Voter), решающий, имеет ли пользователь право на конкретное действие над конкретным объектом (например, POST_EDIT над конкретным $post). В методе supports() проверяется применимость правила, а в voteOnAttribute() — бизнес-условие (авторство, статус заказа, роль). Это полностью убирает разбросанные проверки прав из контроллеров."
+    },
+    {
+      "question": "[Middle/Senior] Как устроен Symfony Messenger?",
+      "answer": "Messenger реализует шину сообщений (MessageBusInterface) для команд, запросов и асинхронных задач. При вызове dispatch($message) сообщение заворачивается в Envelope с метаданными (Stamps — задержка, retry, роутинг), проходит через конвейер Messenger Middleware (логирование, валидация, транзакции Doctrine) и передаётся обработчику (#[AsMessageHandler])."
+    },
+    {
+      "question": "[Middle/Senior] Как работают Queues и Transports в Messenger?",
+      "answer": "В messenger.yaml классы сообщений привязываются к нужному транспорту (sync://, doctrine://, redis://, amqp:// для RabbitMQ). Воркеры (messenger:consume async) читают очереди из транспорта, автоматически повторяют упавшие задачи по retry-стратегии и складывают окончательно сбойные сообщения в failure_transport (Dead Letter Queue) для анализа и ручного перезапуска."
+    },
+    {
+      "question": "[Middle] Как устроен Cache Component?",
+      "answer": "Symfony Cache поддерживает стандарты PSR-6 и PSR-16, но рекомендуемый интерфейс — Symfony\\Contracts\\Cache\\CacheInterface с методом $cache->get($key, fn (ItemInterface $item) => ...). Он из коробки защищает от Cache Stampede (лавины пересчёта при истечении ключа за счёт блокировок и вероятностного раннего пересчёта), работает с Redis/Memcached/APCu/File и поддерживает теги (TagAwareCacheInterface)."
+    },
+    {
+      "question": "[Junior/Middle] Как устроен Console Component?",
+      "answer": "Мощный движок для создания CLI-утилит (на нём работают Composer и Laravel Artisan). Команды удобно объявлять через атрибут #[AsCommand] (а в новых версиях — прямо как invokable-классы с атрибутами #[Argument] и #[Option]), используя SymfonyStyle для форматирования вывода, таблиц и прогресс-баров."
+    },
+    {
+      "question": "[Middle/Senior] Зачем нужен Workflow Component?",
+      "answer": "Workflow управляет жизненным циклом и графами состояний бизнес-сущностей (например, заказ: new → paid → packed → shipped). Поддерживает режимы State Machine (одно текущее состояние) и Workflow (несколько параллельных состояний), позволяет вешать Guard-проверки на допустимость перехода и слушать события переходов — избавляя код от запутанных проверок статусов."
+    },
+    {
+      "question": "[Middle/Senior] Что такое API Platform и когда его не стоит выбирать?",
+      "answer": "API Platform — фулл-стек фреймворк поверх Symfony для быстрой разработки REST и GraphQL API: достаточно пометить DTO или Entity атрибутом #[ApiResource], чтобы получить CRUD, OpenAPI/Swagger, фильтры, пагинацию и JSON-LD (кастомная логика пишется в State Providers и State Processors). Он может быть избыточен для небольших микросервисов с парой нестандартных RPC-эндпоинтов, где проще хватит контроллеров с #[MapRequestPayload]."
+    },
+    {
+      "question": "[Middle] Как устроено тестирование в Symfony?",
+      "answer": "Тесты на базе PHPUnit делятся на три уровня: Unit-тесты (чистые классы без ядра), интеграционные тесты (KernelTestCase с реальным DI-контейнером и БД) и функциональные HTTP-тесты (WebTestCase с эмуляцией запросов через KernelBrowser без поднятия веб-сервера). Для фабрик данных часто используют zenstruck/foundry, для отката транзакций БД — DAMADoctrineTestBundle, а для браузерных E2E — Panther."
+    },
+    {
+      "question": "[Junior/Middle] Зачем нужны Web Profiler и Debug Toolbar?",
+      "answer": "Встроенный инструмент диагностики в dev-режиме: нижняя панель (Debug Toolbar) и детальный отчёт /_profiler записывают все данные по запросу — время этапов, пик памяти, каждый SQL-запрос Doctrine (с подсветкой дублей и EXPLAIN), сработавшие события, логи и письма. Это главный способ быстро поймать N+1 и узкие места ещё во время разработки."
+    },
+    {
+      "question": "[Middle/Senior] Как оптимизируют производительность Symfony на продакшене?",
+      "answer": "Прод-минимум: APP_ENV=prod и APP_DEBUG=0, скомпилированный контейнер и кэш роутов, OPcache с автоматическим preload.php, оптимизированный автозагрузчик Composer (--no-dev -o --classmap-authoritative), обязательное включение metadata/query/result кэша Doctrine (в Redis/APCu) и устранение N+1. Для максимального RPS приложение запускают в worker mode на FrankenPHP или RoadRunner."
+    },
+    {
+      "question": "[Middle/Senior] Каких ключевых Symfony Best Practices стоит придерживаться?",
+      "answer": "Используйте стандартную структуру папок и Flex; применяйте Autowiring и PHP-атрибуты вместо громоздкой ручной конфигурации; передавайте секреты через %env(...)% и Secrets Vault; не плодите бандлы для бизнес-логики внутри проекта; держите контроллеры тонкими; используйте DTO с #[MapRequestPayload] вместо массивов и отвязывайте доменную логику от инфраструктурных деталей."
+    }
+  ]
+},
   {
-    "category": "Yii2",
-    "items": [
-      {
-        "question": "[Junior] Как устроен жизненный цикл запроса Yii2?",
-        "answer": "Приложение создаётся во входном скрипте, URL Manager определяет route, затем создаётся контроллер и запускается action с фильтрами и behaviors. Результат преобразуется в HTTP-ответ. Понимание lifecycle помогает правильно размещать авторизацию, валидацию и обработку ошибок."
-      },
-      {
-        "question": "[Middle] Что такое RBAC в Yii2?",
-        "answer": "RBAC описывает permissions, roles и rules. Роли объединяют разрешения и могут наследовать другие роли; пользователю назначаются роли или разрешения. Проверка `can()` выполняется на сервере для каждого защищённого действия — скрытие кнопки в интерфейсе не является защитой."
-      }
-    ]
-  },
+  "category": "Yii2",
+  "items": [
+    {
+      "question": "[Junior/Middle] Как устроена архитектура Yii2?",
+      "answer": "Yii2 — компонентный объектно-ориентированный PHP-фреймворк, построенный на базе Service Locator, DI-контейнера и иерархии BaseObject → Component. Из коробки поставляется в двух шаблонах: basic (одно приложение) и advanced (разделение на frontend, backend, console и общую папку common с окружениями environments/)."
+    },
+    {
+      "question": "[Junior] Как реализован паттерн MVC в Yii2?",
+      "answer": "В Yii2 используется классический MVC, но с расширенной ролью слоя Model: модели отвечают не только за БД (ActiveRecord), но и за валидацию, сценарии и формы (FormModel). Controller координирует обработку запроса через экшены и фильтры, а View (в связке с Layout и виджетами вроде GridView) отвечает исключительно за отображение."
+    },
+    {
+      "question": "[Middle] Из каких этапов состоит жизненный цикл запроса (Application Lifecycle) в Yii2?",
+      "answer": "Запрос попадает в web/index.php → загружаются конфиги и создаётся экземпляр yii\\web\\Application (наследник Module и ServiceLocator) → запускаются компоненты из bootstrap → UrlManager разбирает URL в маршрут → создаётся модуль и контроллер → срабатывают фильтры из behaviors() (EVENT_BEFORE_ACTION) и сам Action → View рендерит вывод, а Response отправляет заголовки и тело клиенту."
+    },
+    {
+      "question": "[Junior/Middle] Что такое Components в Yii2?",
+      "answer": "Под этим термином понимают две связанные вещи: базовый класс yii\\base\\Component (добавляет к геттерам/сеттерам BaseObject поддержку Events и Behaviors) и прикладные компоненты приложения (db, cache, user, mailer). Прикладные компоненты настраиваются в конфиге, доступны через Yii::$app и создаются лениво при первом обращении."
+    },
+    {
+      "question": "[Junior/Middle] Зачем нужны Modules (модули) и как они устроены?",
+      "answer": "Модуль (yii\\base\\Module) — это автономный мини-пакет внутри приложения со своими контроллерами, моделями, вьюхами и конфигурацией (примеры: встроенные debug, gii или крупные разделы admin, api). Модули помогают изолировать независимые подсистемы, но для обычной бизнес-логики внутри одного проекта чаще достаточно сервисных классов."
+    },
+    {
+      "question": "[Middle] Что такое Behaviors (поведения) и где они применяются?",
+      "answer": "Behavior позволяет динамически добавить к любому Component новые свойства, методы и обработчики событий без наследования (аналог композиции и примесей в рантайме). Популярные встроенные примеры: TimestampBehavior (автозаполнение дат), BlameableBehavior (автор записи), SluggableBehavior и фильтры контроллеров (AccessControl, VerbFilter)."
+    },
+    {
+      "question": "[Middle] Как работают Events (события) в Yii2?",
+      "answer": "События дают возможность подписываться на этапы работы объектов (EVENT_BEFORE_INSERT, EVENT_AFTER_LOGIN) через $obj->on($name, $handler) или на уровне всего класса через Event::on(ActiveRecord::class, ...). Поддерживаются wildcard-события по маске ('after*') и кастомные классы Event с флагом $isValid для отмены операции (например, перед сохранением)."
+    },
+    {
+      "question": "[Middle] Как устроен Dependency Injection в Yii2?",
+      "answer": "DI-контейнер (yii\\di\\Container, доступен как Yii::$container) автоматически подставляет зависимости в конструкторы по type-hint через Reflection API и позволяет привязывать интерфейсы к реализациям (set, setSingleton). В отличие от Service Locator, DI через конструктор делает зависимости явными и упрощает модульное тестирование без глобального состояния."
+    },
+    {
+      "question": "[Middle] Что такое Service Locator в Yii2 и почему с ним нужно быть осторожным?",
+      "answer": "Service Locator (yii\\di\\ServiceLocator, от которого унаследован Application / Yii::$app) хранит и лениво создаёт зарегистрированные компоненты приложения (Yii::$app->db, Yii::$app->cache). Использовать Yii::$app->... напрямую внутри сервисов и моделей — антипаттерн: это скрывает зависимости, жёстко связывает код с фреймворком и мешает тестированию."
+    },
+    {
+      "question": "[Junior/Middle] Как работают Routing и UrlManager в Yii2?",
+      "answer": "Компонент UrlManager преобразует входящий URL в маршрут 'module/controller/action' и генерирует ссылки в обратную сторону через Url::to(). При включённых enablePrettyUrl => true и showScriptName => false настраивается массив rules (включая регулярные выражения, суффиксы, REST-правила yii\\rest\\UrlRule и кастомные классы правил)."
+    },
+    {
+      "question": "[Junior] Как устроены контроллеры в Yii2 и как работает биндинг параметров?",
+      "answer": "Контроллеры (yii\\web\\Controller) принимают запрос, проверяют фильтры и запускают Action. Параметры метода вроде actionView(int $id) автоматически берутся из GET-параметров с приведением типа (при отсутствии обязательного аргумента отдаётся 400 Bad Request). Сложные выборки и бизнес-правила в контроллерах не держат — их выносят в сервисы или модели форм."
+    },
+    {
+      "question": "[Junior/Middle] В чём разница между inline и standalone Actions?",
+      "answer": "Inline Action — обычный метод actionIndex() внутри контроллера. Standalone Action — отдельный класс-наследник yii\\base\\Action с методом run(), подключаемый через метод actions() контроллера. Вынос в отдельные классы удобен для переиспользуемых действий (ErrorAction, CaptchaAction, типовой CRUD) и разгрузки разросшихся контроллеров."
+    },
+    {
+      "question": "[Middle] Как работают Filters в контроллерах?",
+      "answer": "Фильтры — это особые Behavior, подключаемые в методе behaviors() контроллера или модуля, чтобы выполнять код до и после экшена (события beforeAction/afterAction). Чаще всего применяют AccessControl (права доступа), VerbFilter (разрешённые HTTP-методы), ContentNegotiator (автоформат JSON/XML и язык), HttpCache и RateLimiter."
+    },
+    {
+      "question": "[Junior/Middle] Как устроен ActiveRecord в Yii2 и каковы его плюсы и минусы?",
+      "answer": "yii\\db\\ActiveRecord реализует паттерн Active Record: класс модели привязан к таблице БД, сам считывает метаданные колонок, поддерживает валидацию, связи и события жизненного цикла. Плюсы: очень быстрая разработка CRUD и форм. Минусы: смешение бизнес-логики со схемой БД, нарушение SRP и лишний расход памяти на больших списках моделей."
+    },
+    {
+      "question": "[Junior/Middle] Когда стоит использовать Query Builder (yii\\db\\Query) вместо ActiveRecord?",
+      "answer": "Query Builder строит параметризованные SQL-запросы (select, from, where, join, groupBy) и возвращает плоские массивы без создания объектов моделей. Его выбирают для тяжёлых отчётов, сложных агрегаций и массовых выборок тысяч строк, где создание AR-объектов даёт ощутимую просадку по памяти и CPU."
+    },
+    {
+      "question": "[Middle] Как работают Relations (связи) в ActiveRecord?",
+      "answer": "Связи задаются методами-геттерами (например, getOrders()), возвращающими ActiveQuery через $this->hasOne(...) или $this->hasMany(...). Связи многие-ко-многим описываются через ->viaTable('junction_table', ...) или ->via('relationName'). К связанным данным можно обращаться как к свойству ($user->orders) или модифицировать запрос на лету ($user->getOrders()->active()->all())."
+    },
+    {
+      "question": "[Middle] В чём разница между Eager Loading и Lazy Loading и как избежать N+1?",
+      "answer": "При Lazy Loading обращение к $user->orders внутри цикла каждый раз делает отдельный запрос в БД, вызывая проблему N+1. При Eager Loading используют ->with('orders') (подгружает все связи одним дополнительным запросом через WHERE IN) или ->joinWith('orders') (делает SQL JOIN — нужно, когда по связанной таблице требуется фильтрация или сортировка)."
+    },
+    {
+      "question": "[Junior/Middle] Зачем нужны Scenarios (сценарии) и как они связаны с safe-атрибутами?",
+      "answer": "Сценарии ($model->scenario = 'register') позволяют одной модели использовать разные наборы правил валидации и массового заполнения в разных ситуациях (например, при регистрации пароль обязателен, при правке профиля — нет). При массовом присвоении $model->load() заполняются только 'безопасные' (safe) атрибуты — те, на которые в текущем сценарии назначено хотя бы одно правило в rules()."
+    },
+    {
+      "question": "[Junior/Middle] Как устроена Validation в Yii2?",
+      "answer": "Валидация описывается массивом правил в методе rules() (required, string, integer, email, unique, exist, match и кастомные валидаторы/замыкания) и запускается через validate() или автоматически перед save(). Ошибки сохраняются в $model->errors, а встроенные валидаторы в связке с ActiveForm умеют автоматически генерировать и клиентскую JS-валидацию."
+    },
+    {
+      "question": "[Junior/Middle] Как работают Forms в Yii2?",
+      "answer": "Для форм, не связанных напрямую с таблицей, используют наследников yii\\base\\Model (FormModel), а для прямого сохранения в таблицу — ActiveRecord (либо отдельный класс формы под сложный сценарий). В контроллере данные загружают через $model->load(Yii::$app->request->post()), а во вьюхе форму строят виджетом ActiveForm::begin() с автоматической защитой от CSRF."
+    },
+    {
+      "question": "[Junior] Как работают Migrations в Yii2 и зачем нужны safeUp/safeDown?",
+      "answer": "Миграции (наследники yii\\db\\Migration) версионируют изменения структуры БД и применяются через ./yii migrate. Вместо обычных up()/down() лучше использовать safeUp()/safeDown() — тогда код миграции оборачивается в транзакцию БД и при сбое откатывается (для СУБД с поддержкой транзакционного DDL вроде PostgreSQL)."
+    },
+    {
+      "question": "[Middle] Как правильно работать с Database Transactions в Yii2?",
+      "answer": "Транзакцию можно вести вручную через $tx = Yii::$app->db->beginTransaction() с блоком try/catch (commit/rollBack) или лаконичнее через обёртку Yii::$app->db->transaction(function ($db) { ... }). Поддерживается выбор уровня изоляции, а вложенные транзакции реализуются автоматически через SQL SAVEPOINT."
+    },
+    {
+      "question": "[Middle] Какие механизмы Caching есть в Yii2?",
+      "answer": "Для кэширования данных используют единое Cache API (FileCache, MemCache, DbCache, Redis, ApcCache) с методом getOrSet(). Также встроены Fragment Caching (кэш фрагментов шаблона через beginCache()), Page Caching (фильтр страницы на уровне контроллера) и HTTP Caching (ETag / Last-Modified). Сброс удобно привязывать к Cache Dependencies (TagDependency, DbDependency, FileDependency)."
+    },
+    {
+      "question": "[Middle/Senior] Как Redis используется в Yii2?",
+      "answer": "Официальный пакет yiisoft/yii2-redis позволяет вынести на Redis сразу несколько подсистем: кэш (yii\\redis\\Cache), распределённые сессии (yii\\redis\\Session), очереди (yii2-queue) и даже хранение моделей через специализированный yii\\redis\\ActiveRecord."
+    },
+    {
+      "question": "[Junior/Middle] Как устроены Sessions в Yii2 и какой драйвер выбрать на прод?",
+      "answer": "Компонент Yii::$app->session управляет сессиями (get, set, одноразовые уведомления setFlash). По умолчанию работают файловые PHP-сессии, которые блокируют файл на время скрипта (тормозят параллельные AJAX-запросы) и не подходят для нескольких серверов — на продакшене их заменяют на yii\\redis\\Session или yii\\web\\DbSession."
+    },
+    {
+      "question": "[Junior/Middle] Как работает Authentication в Yii2?",
+      "answer": "Компонент user (Yii::$app->user) опирается на класс пользователя, реализующий IdentityInterface (findIdentity, findIdentityByAccessToken, getId, getAuthKey). Для веба авторизация держится на сессии и cookie (для функции 'Запомнить меня' сверяется auth_key), а для stateless REST API в контроллерах используют фильтры HttpBearerAuth, QueryParamAuth или CompositeAuth."
+    },
+    {
+      "question": "[Middle] Как работают Authorization и RBAC в Yii2?",
+      "answer": "Базовые права по ролям/авторизации задаются фильтром AccessControl ('@' — авторизованный, '?' — гость). Для гибкой матрицы прав используют RBAC: иерархию ролей и разрешений (permissions) с привязкой динамических правил (Rule — например, 'редактировать может только автор'). На проде используют DbManager (хранение в 4 таблицах БД), а для простых статических ролей — PhpManager."
+    },
+    {
+      "question": "[Middle] Как устроен REST API в Yii2?",
+      "answer": "Yii2 позволяет быстро поднять REST на базе yii\\rest\\ActiveController (даёт готовые CRUD-экшены, пагинацию с заголовками X-Pagination-*, сортировку и фильтрацию) и yii\\rest\\UrlRule. Формат ответа настраивается через Serializer и методы модели fields()/extraFields(), а безопасность и квоты — через фильтры HttpBearerAuth и RateLimiter."
+    },
+    {
+      "question": "[Middle] Как работает Queue в Yii2?",
+      "answer": "Официальное расширение yiisoft/yii2-queue выносит тяжёлые задачи (почта, отчёты, вебхуки) в фон через Redis, RabbitMQ (AMQP Interop), Beanstalk или БД. Задача оформляется классом с JobInterface и методом execute($queue), ставится в очередь через Yii::$app->queue->push(new MyJob(...)) и выполняется воркером ./yii queue/listen под управлением Supervisor."
+    },
+    {
+      "question": "[Junior/Middle] Как устроены Console Commands в Yii2?",
+      "answer": "Консольные команды создаются как наследники yii\\console\\Controller в папке commands/ (или console/controllers/) и запускаются через ./yii <controller>/<action>. Они поддерживают позиционные аргументы, опции/флаги через переопределение метода options(), цветной вывод через Console и коды завершения (ExitCode::OK) для cron и фоновых воркеров."
+    },
+    {
+      "question": "[Junior] Что такое Gii и как его безопасно применять?",
+      "answer": "Gii — встроенный генератор кода (через веб-интерфейс или CLI) для быстрого создания моделей ActiveRecord, CRUD-контроллеров с формами, модулей и расширений. Он сильно ускоряет прототипирование админок, но на продакшене модуль gii должен быть строго отключён (подключаться только в dev-окружении при YII_ENV_DEV), так как это прямой риск генерации кода на сервере."
+    },
+    {
+      "question": "[Middle] Как устроено тестирование (Testing) в Yii2?",
+      "answer": "Официальный стек тестирования строится на Codeception (поверх PHPUnit). Шаблоны приложений из коробки разделяют тесты на Unit (изолированная проверка классов и хелперов), Functional (проверка HTTP-запросов, форм и БД с фикстурами без реального веб-сервера) и Acceptance (полные E2E-сценарии в браузере)."
+    },
+    {
+      "question": "[Middle/Senior] От чего зависит производительность (Performance) в Yii2?",
+      "answer": "Главные факторы: выключенный режим отладки (YII_DEBUG = false, YII_ENV = 'prod', иначе панель отладки и трассировки съедают ресурсы), включённый кеш схемы таблиц (enableSchemaCache => true — без него AR постоянно делает лишние SHOW COLUMNS), отказ от избыточной гидрации AR-моделей в списках и контроль N+1 в связях и GridView."
+    },
+    {
+      "question": "[Middle/Senior] Как оптимизируют высоконагруженные Yii2-приложения?",
+      "answer": "Базовый чеклист: YII_ENV='prod' и YII_DEBUG=false, обязательные schemaCache и queryCache в db, замена AR-объектов на ->asArray() или Query Builder в тяжёлых выборках, устранение N+1 через with(), пакетный обход batch()/each() для больших таблиц, перенос сессий/кэша/очередей в Redis, настроенный PHP OPcache и --optimize-autoloader у Composer."
+    }
+  ]
+},
   {
     "category": "Архитектура ПО и DDD",
     "items": [
